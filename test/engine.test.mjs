@@ -93,3 +93,15 @@ test("CSV quotes fields, protects formula prefixes and keeps numeric negatives",
     'a,b,c,d,e,f\n\'=1,\' +1,\'-2,\'@x,"a,""b""",-2',
   );
 });
+test("unsupported perpetual quotes do not discard spot results", async () => {
+  const options = { fixture: true, exchanges: ["hyperliquid", "bybit"] };
+  const rows = await scan({ ...options, symbols: ["ETH/BTC"] });
+  assert.ok(rows[0].error);
+  assert.ok(Number.isFinite(rows[1].zScore));
+  const pairs = await pair({ ...options, base: "ETH/BTC", quote: "SOL/BTC" });
+  assert.ok(pairs[0].error);
+  assert.ok(Number.isFinite(pairs[1].zScore));
+});
+test("CSV also protects headers and leading control characters", () => {
+  assert.equal(csv([{ "@x": "\tcommand", b: "\n=1" }]), "'@x,b\n'\tcommand,\"'\n=1\"");
+});

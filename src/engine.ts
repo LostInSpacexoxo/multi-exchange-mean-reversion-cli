@@ -59,7 +59,7 @@ export function indicators(candles: readonly Candle[], lookback: number, zThresh
       return Math.max(high, prev) - Math.min(low, prev);
     }),
   );
-  const signal =
+  const signal: "overbought" | "oversold" | "neutral" =
     zScore >= zThreshold ? "overbought" : zScore <= -zThreshold ? "oversold" : "neutral";
   return {
     time: last.time,

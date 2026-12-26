@@ -3,6 +3,7 @@ import { test } from "node:test";
 import nock from "nock";
 import { exchanges, fetchCandles } from "../dist/index.js";
 
+assert.ok(nock.isActive() && process.env.NOCK_OFF !== "true", "Network interception required");
 nock.disableNetConnect();
 const hour = 3600000;
 const end = Math.floor(Date.now() / hour) * hour;

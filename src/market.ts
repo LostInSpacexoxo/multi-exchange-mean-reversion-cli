@@ -39,9 +39,12 @@ export function duration(interval: Interval) {
 export function checkLookback(n: number) {
   if (!Number.isInteger(n) || n < 3 || n > 198) throw Error("Lookback must be 3 to 198");
 }
+export function checkSymbol(symbol: string) {
+  if (!/^[A-Z0-9]{1,16}\/[A-Z0-9]{1,16}$/.test(symbol)) throw Error("Expected BASE/QUOTE");
+}
 export function market(ex: Exchange, symbol: string) {
   if (!exchanges.includes(ex)) throw Error("Unknown exchange");
-  if (!/^[A-Z0-9]{1,16}\/[A-Z0-9]{1,16}$/.test(symbol)) throw Error("Expected BASE/QUOTE");
+  checkSymbol(symbol);
   const [base, quote] = symbol.split("/") as [string, string];
   switch (ex) {
     case "gateio":

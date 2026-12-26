@@ -2,6 +2,7 @@ import { indicators, ratioCandles } from "./engine.js";
 import {
   type CandleSource,
   checkLookback,
+  checkSymbol,
   duration,
   type Exchange,
   exchanges,
@@ -32,6 +33,7 @@ function settings(options: ScanOptions, defaultWindow: number) {
     zThreshold = 2,
   } = options;
   duration(interval);
+  if (venues.some((ex) => !exchanges.includes(ex))) throw Error("Unknown exchange");
   checkLookback(lookback);
   if (!venues.length || !Number.isFinite(zThreshold) || zThreshold <= 0)
     throw Error("Expected exchanges and a positive threshold");
@@ -43,6 +45,7 @@ export async function scan(
 ) {
   const { venues, interval, lookback, zThreshold } = settings(options, 48);
   if (!options.symbols.length) throw Error("Expected symbols");
+  options.symbols.forEach(checkSymbol);
   // Serialize symbols on each venue to avoid an unbounded burst of requests.
   const groups = await Promise.all(
     venues.map(async (exchange) => {
@@ -51,12 +54,13 @@ export async function scan(
         const row = {
           exchange,
           symbol,
-          market: market(exchange, symbol),
+          market: symbol,
           interval,
           lookback,
           fixture: !!options.fixture,
         };
         try {
+          row.market = market(exchange, symbol);
           const bars = await source(exchange, symbol, interval, lookback);
           rows.push({ ...row, ...indicators(bars, lookback, zThreshold) });
         } catch {
@@ -74,6 +78,10 @@ export async function pair(
 ) {
   const { venues, interval, lookback, zThreshold } = settings(options, 72);
   const { base, quote } = options;
+  checkSymbol(base);
+  checkSymbol(quote);
+  if (options.quoteExchange !== undefined && !exchanges.includes(options.quoteExchange))
+    throw Error("Unknown quote exchange");
   const quoteCache = new Map<Exchange, ReturnType<CandleSource>>();
   return Promise.all(
     venues.map(async (exchange) => {
@@ -81,15 +89,17 @@ export async function pair(
       const row = {
         exchange,
         base,
-        market: market(exchange, base),
+        market: base,
         quoteExchange,
         quote,
-        quoteMarket: market(quoteExchange, quote),
+        quoteMarket: quote,
         interval,
         lookback,
         fixture: !!options.fixture,
       };
       try {
+        row.market = market(exchange, base);
+        row.quoteMarket = market(quoteExchange, quote);
         const denominators =
           quoteCache.get(quoteExchange) ?? source(quoteExchange, quote, interval, lookback);
         quoteCache.set(quoteExchange, denominators);
