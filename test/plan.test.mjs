@@ -8,6 +8,7 @@ import nock from "nock";
 import { cancelOwned, caps, exchanges, planReversion } from "../dist/index.js";
 import { reserve } from "../dist/journal.js";
 
+assert.ok(nock.isActive() && process.env.NOCK_OFF !== "true", "Network interception required");
 nock.disableNetConnect();
 const home = mkdtempSync(join(tmpdir(), "mr-test-"));
 process.env.HOME = home;

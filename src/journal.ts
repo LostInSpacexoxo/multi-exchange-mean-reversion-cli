@@ -40,7 +40,6 @@ function load(file: string): Reservation[] {
 // Hold one exclusive lock through the SDK call. Crashes fail closed.
 function journal() {
   const dir = join(homedir(), ".mean-reversion");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, "orders.json");
   const lock = join(dir, "lock");
   function save(rows: Reservation[]) {
@@ -50,6 +49,7 @@ function journal() {
   }
   async function update<T>(fn: (rows: Reservation[]) => Promise<T>) {
     try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
       mkdirSync(lock, { mode: 0o700 });
     } catch {
       throw Error("Journal locked or unavailable");

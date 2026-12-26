@@ -6,6 +6,7 @@ import { exchanges, market } from "../dist/index.js";
 import { cancel, entry, submit } from "../dist/orders.js";
 import { rules } from "../dist/rules.js";
 
+assert.ok(nock.isActive() && process.env.NOCK_OFF !== "true", "Network interception required");
 nock.disableNetConnect();
 const orderId = "12345";
 const placed = {
@@ -102,7 +103,7 @@ for (const ex of exchanges)
           ? JSON.parse(text)
           : Object.fromEntries(new URLSearchParams(text));
         if (ex === "hyperliquid" && url.pathname === "/info") return [200, info[body.type]];
-        calls.push({ headers: req.headers, params: url.searchParams, body });
+        calls.push({ path: url.pathname, headers: req.headers, params: url.searchParams, body });
         if (ex === "hyperliquid") {
           const type = body.action.type;
           const statuses = type === "order" ? [{ resting: { oid: +orderId } }] : ["success"];
@@ -128,7 +129,14 @@ for (const ex of exchanges)
     cancelling = true;
     const count = calls.length;
     assert.ok(await cancel(ex, symbol, result, auth).catch(() => false));
-    assert.ok(calls.length > count);
+    const sent = calls.slice(count);
+    assert.ok(
+      sent.some((c) =>
+        [c.path, c.params.toString(), JSON.stringify(c.body)].some((value) =>
+          value.includes(orderId),
+        ),
+      ),
+    );
   });
 
 test("HTX requests all market settings without a symbols sentinel", async () => {
@@ -143,4 +151,16 @@ test("HTX requests all market settings without a symbols sentinel", async () => 
   const r = await rules("htx", "btcusdt");
   assert.ok(!query.has("symbols"));
   assert.equal(r.step, "0.00001");
+});
+test("numeric-ID SDKs cannot round an owned ID into another order", async () => {
+  for (const ex of ["binance", "hyperliquid"]) {
+    const auth = {
+      apiKey: ex === "hyperliquid" ? `0x${randomBytes(32).toString("hex")}` : key(),
+      apiSecret: key(),
+    };
+    await assert.rejects(
+      cancel(ex, market(ex, "BTC/USDT"), "9007199254740993", auth),
+      /Invalid numeric order ID/,
+    );
+  }
 });

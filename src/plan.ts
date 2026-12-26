@@ -1,7 +1,15 @@
 import { Decimal } from "decimal.js";
 import { indicators } from "./engine.js";
 import { caps, ownedOrder, reserve } from "./journal.js";
-import { type Exchange, fetchCandles, fixtureCandles, type Interval, market } from "./market.js";
+import {
+  checkLookback,
+  duration,
+  type Exchange,
+  fetchCandles,
+  fixtureCandles,
+  type Interval,
+  market,
+} from "./market.js";
 import { cancel, credentials, entry, type Side, submit } from "./orders.js";
 import { type Rules, rules } from "./rules.js";
 
@@ -42,6 +50,8 @@ export async function planReversion(options: PlanOptions): Promise<ReversionPlan
     interval = "1h",
     lookback = 48,
   } = options;
+  checkLookback(lookback);
+  duration(interval);
   const live = options.live === true;
   const instrument = market(exchange, symbol);
   if (live && fixture) throw Error("Fixtures cannot be traded");
@@ -95,7 +105,7 @@ export async function planReversion(options: PlanOptions): Promise<ReversionPlan
   const orderId = await reserve(
     { exchange, symbol, owner: auth.owner },
     Math.round(notionalUsd * 100),
-    () => submit(plan, auth),
+    () => submit(structuredClone(plan), auth),
   );
   return { ...plan, orderId };
 }

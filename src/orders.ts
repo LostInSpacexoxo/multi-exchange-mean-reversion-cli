@@ -209,6 +209,13 @@ export async function submit(
   }
 }
 
+// Never round an exchange ID to a different order when an SDK requires numbers.
+function numericId(value: string) {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number <= 0 || String(number) !== value)
+    throw Error("Invalid numeric order ID");
+  return number;
+}
 export async function cancel(
   ex: Exchange,
   symbol: string,
@@ -242,7 +249,7 @@ export async function cancel(
     }
     case "hyperliquid": {
       const r = await new Hyperliquid({ privateKey: apiKey }, network).cancelOrders({
-        cancels: [{ a: symbol, o: Number(orderId) }],
+        cancels: [{ a: symbol, o: numericId(orderId) }],
       });
       return r.status === "ok" && r.response.data.statuses[0] === "success";
     }
@@ -258,7 +265,7 @@ export async function cancel(
           (
             await new Binance({ api_key: apiKey, api_secret: apiSecret }, network).cancelOrder({
               symbol,
-              orderId: Number(orderId),
+              orderId: numericId(orderId),
             })
           ).orderId,
         ) === orderId
